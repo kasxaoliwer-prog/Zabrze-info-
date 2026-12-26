@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Info Zabrze</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background-color: #f0f2f5;
+            color: #222;
+        }
+        /* Górny pasek z nazwą i przyciskiem */
+        header {
+            background-color: #004a99;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        header h1 {
+            margin: 0;
+            font-size: 22px;
+        }
+        .btn-publish {
+            background-color: #ff9800;
+            color: #000;
+            border: none;
+            padding: 10px 14px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        /* Panel do dodawania postów (ukryty na start) */
+        #admin-panel {
+            display: none;
+            background: white;
+            max-width: 600px;
+            margin: 15px auto;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        #admin-panel input, #admin-panel textarea {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0 15px 0;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        .btn-add {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 12px;
+            width: 100%;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        /* Kontener z postami */
+        .container {
+            max-width: 600px;
+            margin: 15px auto;
+            padding: 0 12px;
+        }
+        .post {
+            background: white;
+            padding: 16px;
+            margin-bottom: 16px;
+            border-radius: 8px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+        }
+        .post h2 {
+            margin-top: 0;
+            font-size: 20px;
+            color: #004a99;
+        }
+        .post-date {
+            font-size: 12px;
+            color: #777;
+            margin-bottom: 10px;
+        }
+        .post img {
+            width: 100%;
+            border-radius: 6px;
+            margin-top: 10px;
+        }
+        .btn-delete {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Info Zabrze</h1>
+        <button class="btn-publish" onclick="otworzPanel()">Opublikuj newsy</button>
+    </header>
+
+    <!-- Panel dodawania posta (tylko po wpisaniu hasła) -->
+    <div id="admin-panel">
+        <h3>Dodaj nową wiadomość</h3>
+        <input type="text" id="tytul" placeholder="Tytuł newsa (np. Remont w centrum)">
+        <textarea id="tresc" rows="4" placeholder="Napisz co się dzieje w Zabrzu..."></textarea>
+        <label>Wybierz zdjęcie z telefonu:</label>
+        <input type="file" id="zdjecie" accept="image/*">
+        <button class="btn-add" onclick="dodajPost()">Opublikuj na stronie</button>
+    </div>
+
+    <!-- Lista postów na dole -->
+    <div class="container" id="lista-postow"></div>
+
+    <script>
+        // ZMIEŃ PONIŻSZE HASŁO NA WŁASNE!
+        const MOJE_HASLO = "zabrze123";
+        let czyZalogowany = false;
+
+        // Przykładowy post na start
+        const domyslnePosty = [
+            {
+                tytul: "Witamy na stronie Info Zabrze!",
+                tresc: "Tu znajdziesz najważniejsze informacje i zdjęcia z naszego miasta.",
+                data: "Dzisiaj",
+                zdjecie: ""
+            }
+        ];
+
+        function otworzPanel() {
+            const panel = document.getElementById("admin-panel");
+            if (panel.style.display === "block") {
+                panel.style.display = "none";
+                return;
+            }
+            if (!czyZalogowany) {
+                const wpisaneHaslo = prompt("Podaj hasło administratora:");
+                if (wpisaneHaslo !== MOJE_HASLO) {
+                    alert("Błędne hasło!");
+                    return;
+                }
+                czyZalogowany = true;
+            }
+            panel.style.display = "block";
+            wyswietlPosty();
+        }
+
+        function dodajPost() {
+            const tytul = document.getElementById("tytul").value;
+            const tresc = document.getElementById("tresc").value;
+            const plikZdjecia = document.getElementById("zdjecie").files[0];
+
+            if (!tytul || !tresc) {
+                alert("Wpisz tytuł i treść newsa!");
+                return;
+            }
+
+            const data = new Date().toLocaleDateString("pl-PL") + " " + new Date().toLocaleTimeString("pl-PL", {hour: '2-digit', minute:'2-digit'});
+
+            if (plikZdjecia) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    zapiszPost(tytul, tresc, data, e.target.result);
+                };
+                reader.readAsDataURL(plikZdjecia);
+            } else {
+                zapiszPost(tytul, tresc, data, "");
+            }
+        }
+
+        function zapiszPost(tytul, tresc, data, zdjecieBase64) {
+            const posty = JSON.parse(localStorage.getItem("infoZabrzePosty")) || domyslnePosty;
+            posty.unshift({ tytul, tresc, data, zdjecie: zdjecieBase64 });
+            localStorage.setItem("infoZabrzePosty", JSON.stringify(posty));
+
+            document.getElementById("tytul").value = "";
+            document.getElementById("tresc").value = "";
+            document.getElementById("zdjecie").value = "";
+            document.getElementById("admin-panel").style.display = "none";
+            wyswietlPosty();
+        }
+
+        function usunPost(index) {
+            if (!confirm("Usunąć ten post?")) return;
+            const posty = JSON.parse(localStorage.getItem("infoZabrzePosty")) || domyslnePosty;
+            posty.splice(index, 1);
+            localStorage.setItem("infoZabrzePosty", JSON.stringify(posty));
+            wyswietlPosty();
+        }
+
+        function wyswietlPosty() {
+            const kontener = document.getElementById("lista-postow");
+            const posty = JSON.parse(localStorage.getItem("infoZabrzePosty")) || domyslnePosty;
+            kontener.innerHTML = "";
+
+            posty.forEach((post, index) => {
+                kontener.innerHTML += `
+                    <div class="post">
+                        <div class="post-date">${post.data}</div>
+                        <h2>${post.tytul}</h2>
+                        <p>${post.tresc}</p>
+                        ${post.zdjecie ? `<img src="${post.zdjecie}" alt="Zdjęcie">` : ""}
+                        ${czyZalogowany ? `<button class="btn-delete" onclick="usunPost(${index})">Usuń post</button>` : ""}
+                    </div>
+                `;
+            });
+        }
+
+        wyswietlPosty();
+    </script>
+</body>
+</html>
